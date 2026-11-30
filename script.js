@@ -48,7 +48,7 @@ function shuffle(arr) {
 
 function pickQuestions(s) {
   const pool = s.questions.filter(function (q) { return !(q.must && q.ok === false); });
-  return shuffle(pool);
+  return s.ordered ? pool : shuffle(pool);
 }
 
 function placeOf(p) {
@@ -215,8 +215,7 @@ function startSection(id) {
 
 function beginSection(s) {
   const qs = pickQuestions(s);
-  const hearts = qs.length >= 8 ? 5 : 3;
-  cur = { s: s, qs: qs, i: 0, correct: 0, score: 0, answered: false, hearts: hearts, maxHearts: hearts, streak: 0 };
+  cur = { s: s, qs: qs, i: 0, correct: 0, score: 0, answered: false, streak: 0, sel: null };
   chrome(true);
   Scene.build(s, cur.qs.length);
   fill.style.background = s.color;
@@ -225,8 +224,8 @@ function beginSection(s) {
   void fill.offsetWidth;
   fill.style.transition = "";
   show(
-    '<div class="qhead"><span class="sname">' + s.emoji + " " + s.name + "</span>" +
-      '<span class="score"><span class="hp">❤️ <b id="hp">' + hearts + '</b></span><span id="strk" class="strk"></span>⭐ <b id="sc">0</b><span id="plusbox"></span></span></div>' +
+    '<div class="qhead"><span class="left"><button class="xbtn" onclick="mapScreen()" aria-label="В меню">✕</button><span class="sname">' + s.emoji + " " + s.name + "</span></span>" +
+      '<span class="score"><span id="strk" class="strk"></span>⭐ <b id="sc">0</b><span id="plusbox"></span></span></div>' +
       '<div id="qbody"></div>',
     function () { fillQuestion(); }
   );
@@ -257,23 +256,18 @@ function fillQuestion() {
     const text = q.type === "fill" ? q.q.replace("___", '<span class="gap" id="gap"></span>') : q.q;
     main = '<div class="qtext">' + text + "</div>" + opts;
   }
+  cur.sel = null;
   const body = document.getElementById("qbody");
   body.className = "q-in";
   body.innerHTML =
     '<div class="qnum">Вопрос ' + (cur.i + 1) + " из " + n + "</div>" +
-    (q.tag ? '<div class="qtag">' + q.tag + "</div>" : "") +
     (q.hard ? '<div class="hardtag"><span>🔥</span> Сложный вопрос · +20 очков</div>' : "") +
     (q.img ? '<img class="qimg" src="' + q.img + '" alt="" onerror="this.remove()">' : q.emo ? '<div class="qemo">' + q.emo + "</div>" : "") +
     main +
-    '<div id="explainbox"></div><div class="nextbox" id="nextbox"></div>';
+    '<div class="nextbox" id="nextbox">' + (q.type === "pairs" ? "" : '<button class="btn" id="chk" disabled onclick="check()">Проверить</button>') + "</div>";
   fill.style.width = (cur.i / n) * 100 + "%";
   Scene.go(cur.i);
   window.scrollTo(0, 0);
-}
-
-function loseHeart() {
-  cur.hearts = Math.max(0, cur.hearts - 1);
-  document.getElementById("hp").textContent = cur.hearts;
 }
 
 function settle(ok) {
@@ -300,13 +294,14 @@ function settle(ok) {
     playSound("wrong");
   }
   strk.textContent = cur.streak >= 2 ? "🔥 " + cur.streak + " " : "";
-  if (q.explain) {
-    document.getElementById("explainbox").innerHTML = '<div class="explain">' + q.explain + "</div>";
-  }
   const last = cur.i === n - 1;
-  const out = cur.hearts === 0;
+  const praise = ["Отлично!", "Верно!", "Супер!", "Так держать!", "Молодец!"];
+  let title = praise[Math.floor(Math.random() * praise.length)];
+  if (!ok) title = q.type === "pairs" ? "Были ошибки, но пары собраны" : "Правильный ответ: " + q.options[q.correct];
   document.getElementById("nextbox").innerHTML =
-    '<button class="btn' + (out ? " red" : "") + '" onclick="nextQ()">' + (out ? "Сердца закончились" : last ? "Завершить" : "Далее") + "</button>";
+    '<div class="fb ' + (ok ? "ok" : "bad") + '"><div class="fbt">' + (ok ? "✅ " : "❌ ") + title + "</div>" +
+      (q.explain ? '<div class="fbx">' + q.explain + "</div>" : "") + "</div>" +
+      '<button class="btn' + (ok ? "" : " red") + '" onclick="nextQ()">' + (last ? "Завершить" : "Далее") + "</button>";
   document.getElementById("nextbox").scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "nearest" });
   fill.classList.remove("shine");
   void fill.offsetWidth;
@@ -318,7 +313,24 @@ function answer(k) {
   if (cur.answered) return;
   const q = cur.qs[cur.i];
   const btns = document.querySelectorAll("#qbody .opt");
-  btns.forEach(function (b) { b.classList.add("locked"); });
+  btns.forEach(function (b) { b.classList.remove("sel"); });
+  btns[k].classList.add("sel");
+  cur.sel = k;
+  const gap = document.getElementById("gap");
+  if (gap) {
+    gap.textContent = q.options[k];
+    gap.className = "gap picked";
+  }
+  const chk = document.getElementById("chk");
+  if (chk) chk.disabled = false;
+}
+
+function check() {
+  if (cur.answered || cur.sel === null) return;
+  const k = cur.sel;
+  const q = cur.qs[cur.i];
+  const btns = document.querySelectorAll("#qbody .opt");
+  btns.forEach(function (b) { b.classList.remove("sel"); b.classList.add("locked"); });
   const ok = k === q.correct;
   if (ok) {
     btns[k].classList.add("correct");
@@ -328,7 +340,6 @@ function answer(k) {
     btns[k].querySelector(".mark").textContent = "❌";
     btns[q.correct].classList.add("reveal");
     btns[q.correct].querySelector(".mark").textContent = "✅";
-    loseHeart();
   }
   const gap = document.getElementById("gap");
   if (gap) {
@@ -362,23 +373,14 @@ function pairPick(b) {
   prev.classList.add("bad");
   b.classList.add("bad");
   pr.miss++;
-  loseHeart();
   setTimeout(function () {
     prev.classList.remove("bad");
     b.classList.remove("bad");
   }, 500);
-  if (cur.hearts === 0) {
-    document.querySelectorAll(".pbtn").forEach(function (x) { x.classList.add("ok"); });
-    settle(false);
-  }
 }
 
 function nextQ() {
   if (!cur.answered) return;
-  if (cur.hearts === 0) {
-    failScreen();
-    return;
-  }
   if (cur.i === cur.qs.length - 1) {
     finishSection();
     return;
@@ -397,20 +399,6 @@ function nextQ() {
   }
 }
 
-function failScreen() {
-  chrome(false);
-  const sid = cur.s.id;
-  show(
-    '<div class="center top"><div class="meta big18">' + cur.s.emoji + " " + cur.s.name + "</div>" +
-      '<div class="medal">💔</div>' +
-      '<div class="place">Сердца закончились</div>' +
-      '<div class="pct">Верных ответов: ' + cur.correct + " из " + cur.qs.length + "</div>" +
-      '<div class="pts">Ничего страшного: попробуй ещё раз, теперь ты знаешь больше</div>' +
-      '<button class="btn" onclick="startSection(\'' + sid + '\')">Пройти ещё раз</button>' +
-      '<button class="btn sec" onclick="mapScreen()">К выбору секции</button></div>'
-  );
-}
-
 function finishSection() {
   const total = cur.qs.length;
   const pct = Math.round((cur.correct / total) * 100);
@@ -426,8 +414,6 @@ function finishSection() {
   const sid = cur.s.id;
   const correct = cur.correct;
   const score = cur.score;
-  const hearts = cur.hearts;
-  const maxHearts = cur.maxHearts;
   const medal = pl < 4
     ? '<div class="medalbox" id="mbox">' + (pl === 1 ? '<div class="glow"></div>' : "") + '<div class="medal">' + medalOf(pct) + "</div></div>"
     : "";
@@ -437,7 +423,7 @@ function finishSection() {
       '<div class="place">' + placeText(pct) + "</div>" +
       '<div class="big"><span id="cnt">0</span> из ' + total + "</div>" +
       '<div class="pct">' + pct + "% правильных ответов</div>" +
-      '<div class="pts">⭐ ' + score + " очков · ❤️ " + hearts + " из " + maxHearts + "</div>" +
+      '<div class="pts">⭐ ' + score + " очков</div>" +
       '<button class="btn" onclick="startSection(\'' + sid + '\')">Пройти ещё раз</button>' +
       '<button class="btn sec" onclick="mapScreen()">К выбору секции</button>' +
       (all ? '<button class="btn sec" onclick="finalScreen()">Итоги игры</button>' : "") +
@@ -514,3 +500,4 @@ window.addEventListener("resize", function () {
 });
 
 startScreen();
+
