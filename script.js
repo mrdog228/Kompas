@@ -11,114 +11,6 @@ function secsOf() {
   return city.sections;
 }
 
-function allSecs() {
-  return city.sections.concat([city.show]);
-}
-
-function pick3(s) {
-  const pool = s.questions.filter(function (q) { return !q.must; });
-  const take = [];
-  const kinds = [
-    function (q) { return q.type === "pairs"; },
-    function (q) { return q.type === "fill"; },
-    function (q) { return !q.type && !q.hard && q.options && q.options.length === 4; }
-  ];
-  kinds.forEach(function (f) {
-    const q = pool.find(function (x) { return f(x) && take.indexOf(x) < 0; });
-    if (q) take.push(q);
-  });
-  pool.forEach(function (q) {
-    if (take.length < 3 && take.indexOf(q) < 0) take.push(q);
-  });
-  return take;
-}
-
-function with3Options(q, newOptions, newCorrect) {
-  return Object.assign({}, q, {
-    options: newOptions,
-    correct: newCorrect
-  });
-}
-
-function pickIvanovo10(c) {
-  const bySec = {};
-  c.sections.forEach(function (s) {
-    bySec[s.id.replace(/^k_/, "")] = s.questions;
-  });
-
-  const q1 = with3Options(
-    bySec.history[15],
-    ["Манчестером", "Лионом", "Ланкаширом"],
-    0
-  );
-  const q2 = with3Options(
-    bySec.history[2],
-    ["Елизавета Петровна", "Екатерина II", "Анна Иоанновна"],
-    1
-  );
-  const q3 = with3Options(
-    bySec.railway[15],
-    ["Разъезд", "Тупик", "Перегон"],
-    1
-  );
-  const q4 = with3Options(
-    bySec.railway[12],
-    ["Белов П. А.", "Дельцов П. А.", "Василевский А. М."],
-    1
-  );
-  const q5 = bySec.craft[14];
-  const q6 = with3Options(
-    bySec.craft[4],
-    ["Приволжск", "Шуя", "Кинешма"],
-    0
-  );
-  const q7 = bySec.creative[8];
-  const q8 = with3Options(
-    bySec.creative[6],
-    ["Эльдар Рязанов", "Леонид Гайдай", "Андрей Тарковский"],
-    1
-  );
-  const q9 = with3Options(
-    bySec.literature[6],
-    ["Пушкин А. С.", "Некрасов Н. А.", "Бальмонт К. Д."],
-    0
-  );
-  const q10 = with3Options(
-    bySec.literature[4],
-    ["Мария Рябинина", "Александра Коллонтай", "Вера Фигнер"],
-    0
-  );
-
-  return [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10].filter(Boolean);
-}
-
-function makeShow(c) {
-  const order = ["history", "railway", "craft", "creative", "literature"];
-  const names = ["Историческая", "Железнодорожная", "Ремесленная", "Творческая", "Литературная"];
-  const qs = [];
-  if (c.id === "ivanovo") {
-    pickIvanovo10(c).forEach(function (q) { qs.push(q); });
-  } else {
-    order.forEach(function (key) {
-      const s = c.sections.find(function (x) { return x.id.replace(/^k_/, "") === key; });
-      if (s) pick3(s).forEach(function (q) { qs.push(q); });
-    });
-  }
-  const base = c.sections.find(function (x) { return x.id.replace(/^k_/, "") === "railway"; });
-  return {
-    id: c.id + "_show",
-    name: "Для выступления",
-    emoji: "🎤",
-    color: "#FF4B4B",
-    scene: "railway",
-    ordered: true,
-    track: { vehicle: base.track.vehicle, flip: base.track.flip, word: base.track.word, names: names },
-    questions: qs
-  };
-}
-
-GAME_DATA.cities.forEach(function (c) { c.show = makeShow(c); });
-
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY));
@@ -280,16 +172,8 @@ function mapScreen() {
       '<div class="badge' + (d ? " pulse" : "") + '">' + (d ? medalOf(d.pct) : "") + "</div></button>"
     );
   }).join("");
-  const sh = city.show;
-  const shd = state.done[sh.id];
-  const showMeta = sh.questions.length + " вопросов" + (shd ? " · лучший результат " + shd.correct + " из " + shd.total : "");
-  const showCard =
-    '<button class="card" style="--c:' + sh.color + ";animation-delay:" + secs.length * 80 + 'ms" onclick="startSection(\'' + sh.id + '\')">' +
-    '<div class="ico">' + sh.emoji + "</div>" +
-    '<div class="info"><div class="name">' + sh.name + '</div><div class="meta">' + showMeta + "</div></div>" +
-    '<div class="badge' + (shd ? " pulse" : "") + '">' + (shd ? medalOf(shd.pct) : "") + "</div></button>";
   show(
-    '<h2 class="maptitle">' + city.emoji + " " + city.name + ": выберите секцию</h2>" + cards + showCard +
+    '<h2 class="maptitle">' + city.emoji + " " + city.name + ": выберите секцию</h2>" + cards +
       '<div class="actions">' +
       (doneCount === secs.length ? '<button class="btn" onclick="finalScreen()">Итоги игры</button>' : "") +
       '<button class="btn sec" onclick="cityScreen()">К выбору города</button></div>'
@@ -325,7 +209,7 @@ function checkImages(s, done) {
 }
 
 function startSection(id) {
-  const s = allSecs().find(function (x) { return x.id === id; });
+  const s = secsOf().find(function (x) { return x.id === id; });
   checkImages(s, function () { beginSection(s); });
 }
 
@@ -350,7 +234,7 @@ function beginSection(s) {
 function pairsHtml(q) {
   const order = shuffle(q.pairs.map(function (p, i) { return i; }));
   cur.pr = { done: 0, miss: 0, total: q.pairs.length };
-  const prompt = cur.s && cur.s.id.endsWith("_show") ? "Сопоставьте пары" : q.q;
+  const prompt = q.q;
   const left = q.pairs.map(function (p, i) {
     return '<button class="pbtn" data-s="l" data-i="' + i + '" onclick="pairPick(this)">' + p[0] + "</button>";
   }).join("");
@@ -608,12 +492,6 @@ function restartAll() {
 
 if (window.ResizeObserver) {
   new ResizeObserver(function () {
-    document.documentElement.style.setProperty("--dock", journey.offsetHeight + "px");
+    document.documentElement.style.setProperty('--dock', journey.offsetHeight + 'px');
   }).observe(journey);
 }
-
-window.addEventListener("resize", function () {
-  if (cur && document.body.classList.contains("inq")) Scene.sync();
-});
-
-startScreen();
