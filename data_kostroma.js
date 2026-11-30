@@ -105,3 +105,4 @@ GAME_DATA.cities = [
   { id: "ivanovo", name: "Иваново", emoji: "🧵", color: "#1CB0F6", about: "Город ситца и железной дороги", sections: GAME_DATA.sections },
   { id: "kostroma", name: "Кострома", emoji: "👑", color: "#FF9600", about: "Колыбель Романовых и родина Снегурочки", sections: KOSTROMA_SECTIONS }
 ];
+
