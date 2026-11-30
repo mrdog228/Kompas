@@ -179,4 +179,3 @@ const Scene = (function () {
 
   return { build: build, go: go, sync: sync, react: react };
 })();
-
