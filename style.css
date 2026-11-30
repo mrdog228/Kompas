@@ -127,3 +127,4 @@ h2{font-size:30px;margin:8px 0 20px;font-weight:800}
 .pbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--gray)}
 .pbtn{transition:transform .15s ease-out,box-shadow .15s ease-out,background .2s ease-out,border-color .2s ease-out;font-size:15px}h1{font-size:40px}.qtext{font-size:21px}.opt{font-size:17px}.big{font-size:46px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}#bg{display:none}}
+
