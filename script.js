@@ -1,3 +1,4 @@
+delete GAME_DATA.cities.forEach;
 const KEY = "kompas_progress";
 const app = document.getElementById("app");
 const topbar = document.getElementById("topbar");
